@@ -51,13 +51,6 @@ extend those tests whenever another parameter is confirmed.
 Found on an API 36 emulator with the CI debug APK built from `47d3dcc` (mock data, no local
 backend).
 
-- **Opening the map crashes** (3/3 cold starts): `NullPointerException` calling
-  `MapView.setOnTouchListener` on null, from `DraggableAnnotationController.setEnable` via
-  `AnnotationManager.updateSource`. Prime suspect, from reading the code and not yet tested:
-  `DisposableEffect(symbolManager)` in `MapScreen.kt` reads the delegated state inside
-  `onDispose`, so the null-to-manager change would destroy the new manager. Try capturing
-  the value in the effect first. If that is not it, check the MapLibre SDK / annotation
-  plugin version pair. Release builds and an empty catalogue were not tested.
 - **No offer is reachable in landscape** in this setup: 1080x2400 at 420 dpi rotated, no
   active filter, three offers. Visible above the list: expanded top bar, search row, the
   indexed-search button (Poland selected) and the failed-source banner (present because
@@ -66,7 +59,6 @@ backend).
   Likely cause, from the code: in `ListingsScreen` those controls sit in a non-scrolling
   `Column` above the `LazyColumn`, leaving it almost no height. The empty state with
   marketplace links is not scrollable either (code reading).
-- **The CI emulator smoke test never opens the map**; cover it together with the crash fix.
 
 ## Engineering hygiene
 
