@@ -123,8 +123,11 @@ jobs:
             adb exec-out screencap -p > out/listings.png
             for i in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml | grep -q dumped && break; sleep 3; done
             adb pull /sdcard/ui.xml out/ui.xml
-            adb shell pidof com.autka
+            adb shell input tap $(grep -o 'content-desc="Map"[^>]*bounds="[^"]*"' out/ui.xml | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | awk '{a[NR]=$1} END {if (NR != 4) exit 1; print int((a[1]+a[3])/2), int((a[2]+a[4])/2)}')
+            sleep 15
+            adb exec-out screencap -p > out/map.png
             adb logcat -d > out/logcat.txt || { sleep 3; adb logcat -d > out/logcat.txt; }
+            adb shell pidof com.autka
 
       - name: Check crashes and first screen
         # pidof above already fails if the process died (Java or native). Here: no crash record
