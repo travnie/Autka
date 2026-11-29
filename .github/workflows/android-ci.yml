@@ -141,8 +141,9 @@ jobs:
           fi
           grep -q 'package="com.autka"' out/ui.xml || { echo "::error::Autka not in foreground"; exit 1; }
           grep -q 'Search make, model' out/ui.xml || { echo "::error::listings search field not shown"; exit 1; }
-          # Only the map screen has a Back button, so this proves the tap opened it.
-          grep -q 'content-desc="Back"' out/map.xml || { echo "::error::map screen not shown"; exit 1; }
+          # "Map" as visible text is the map screen's title (the listings button only has it as a
+          # description), so this proves the tap opened that screen.
+          grep -q 'text="Map"' out/map.xml || { echo "::error::map screen not shown"; exit 1; }
 
       - name: Upload emulator screenshots
         if: always()
