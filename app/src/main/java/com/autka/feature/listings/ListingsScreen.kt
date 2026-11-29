@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -180,122 +180,148 @@ fun ListingsScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = uiState.filter.query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.weight(1f),
-                    label = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = if (uiState.filter.query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onQueryChange("") }) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.cd_clear_search),
-                                )
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                )
-                BadgedBox(
-                    badge = {
-                        if (uiState.activeFilterCount > 0) {
-                            Badge { Text(uiState.activeFilterCount.toString()) }
-                        }
-                    },
+        // One scrolling list for the controls and the results: with the controls fixed above
+        // it, a short (landscape) window left the offers no height at all.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            item(key = "search") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilledTonalIconButton(
-                        onClick = { showFilters = true },
-                        modifier = Modifier.size(56.dp),
+                    OutlinedTextField(
+                        value = uiState.filter.query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(R.string.search_hint)) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = if (uiState.filter.query.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { onQueryChange("") }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.cd_clear_search),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    )
+                    BadgedBox(
+                        badge = {
+                            if (uiState.activeFilterCount > 0) {
+                                Badge { Text(uiState.activeFilterCount.toString()) }
+                            }
+                        },
                     ) {
-                        Icon(
-                            Icons.Default.Tune,
-                            contentDescription = stringResource(R.string.cd_filters),
-                        )
+                        FilledTonalIconButton(
+                            onClick = { showFilters = true },
+                            modifier = Modifier.size(56.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Tune,
+                                contentDescription = stringResource(R.string.cd_filters),
+                            )
+                        }
                     }
                 }
             }
 
             if (onIndexedSearch != null && Region.POLAND in uiState.filter.regions) {
-                TextButton(onClick = onIndexedSearch, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text(stringResource(R.string.indexed_search_title))
+                item(key = "indexed-search") {
+                    TextButton(onClick = onIndexedSearch, modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text(stringResource(R.string.indexed_search_title))
+                    }
                 }
             }
 
             if (uiState.isRefreshing && uiState.offers.isNotEmpty()) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                item(key = "refreshing") {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
 
             if (uiState.canSaveSearch || uiState.savedSearches.isNotEmpty()) {
-                SavedSearchesRow(
-                    filter = uiState.filter,
-                    displayCurrency = uiState.displayCurrency,
-                    savedSearches = uiState.savedSearches,
-                    canSave = uiState.canSaveSearch,
-                    onSave = onSaveSearch,
-                    onApply = onApplySavedSearch,
-                    onDelete = onDeleteSavedSearch,
-                )
+                item(key = "saved-searches") {
+                    SavedSearchesRow(
+                        filter = uiState.filter,
+                        displayCurrency = uiState.displayCurrency,
+                        savedSearches = uiState.savedSearches,
+                        canSave = uiState.canSaveSearch,
+                        onSave = onSaveSearch,
+                        onApply = onApplySavedSearch,
+                        onDelete = onDeleteSavedSearch,
+                    )
+                }
             }
 
             if (uiState.errorMessage != null) {
-                RefreshErrorBanner(onRetry = onSearch)
+                item(key = "refresh-error") {
+                    RefreshErrorBanner(onRetry = onSearch)
+                }
             }
+
             if (uiState.failedSources.isNotEmpty()) {
-                SourceWarningBanner(
-                    failedSources = uiState.failedSources,
-                    onClick = onSourceHealthClick,
-                )
+                item(key = "failed-sources") {
+                    SourceWarningBanner(
+                        failedSources = uiState.failedSources,
+                        onClick = onSourceHealthClick,
+                    )
+                }
             }
+
             if (uiState.ratesAreStale) {
-                Text(
-                    stringResource(R.string.listing_rates_stale),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                item(key = "stale-rates") {
+                    Text(
+                        stringResource(R.string.listing_rates_stale),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
             }
 
             when {
-                uiState.isRefreshing && uiState.offers.isEmpty() -> LoadingIndicator()
-                uiState.offers.isEmpty() -> Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    EmptyState(
-                        if (uiState.activeFilterCount > 0) stringResource(R.string.empty_no_match)
-                        else stringResource(R.string.empty_no_offers),
-                    )
-                    // No results in our cache: send the user to each marketplace's own
-                    // pre-filled search instead. This remains a deep-link, never ingest.
-                    MarketplaceLinksRow(filter = uiState.filter)
+                uiState.isRefreshing && uiState.offers.isEmpty() -> item(key = "loading") {
+                    LoadingIndicator(Modifier.fillParentMaxHeight(0.5f))
                 }
-                else -> {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.listing_results,
-                            uiState.offers.size,
-                            uiState.offers.size,
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+
+                uiState.offers.isEmpty() -> item(key = "empty") {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(uiState.offers, key = { it.id }) { offer ->
+                        EmptyState(
+                            if (uiState.activeFilterCount > 0) stringResource(R.string.empty_no_match)
+                            else stringResource(R.string.empty_no_offers),
+                        )
+                        // No results in our cache: send the user to each marketplace's own
+                        // pre-filled search instead. This remains a deep-link, never ingest.
+                        MarketplaceLinksRow(filter = uiState.filter)
+                    }
+                }
+
+                else -> {
+                    item(key = "result-count") {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.listing_results,
+                                uiState.offers.size,
+                                uiState.offers.size,
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    itemsIndexed(uiState.offers, key = { _, offer -> "offer-${offer.id}" }) { index, offer ->
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = if (index == 0) 0.dp else 12.dp)) {
                             OfferCard(
                                 offer = offer,
                                 displayCurrency = uiState.displayCurrency,
@@ -303,8 +329,12 @@ fun ListingsScreen(
                                 onClick = { onOfferClick(offer.id) },
                             )
                         }
-                        // Footer keeps the same compliant hand-off for the active filter.
-                        item { MarketplaceLinksRow(filter = uiState.filter) }
+                    }
+                    // Footer keeps the same compliant hand-off for the active filter.
+                    item(key = "marketplace-links") {
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                            MarketplaceLinksRow(filter = uiState.filter)
+                        }
                     }
                 }
             }

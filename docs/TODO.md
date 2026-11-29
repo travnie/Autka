@@ -58,14 +58,6 @@ backend).
   `onDispose`, so the null-to-manager change would destroy the new manager. Try capturing
   the value in the effect first. If that is not it, check the MapLibre SDK / annotation
   plugin version pair. Release builds and an empty catalogue were not tested.
-- **No offer is reachable in landscape** in this setup: 1080x2400 at 420 dpi rotated, no
-  active filter, three offers. Visible above the list: expanded top bar, search row, the
-  indexed-search button (Poland selected) and the failed-source banner (present because
-  there was no backend); no saved-search row. Repeated upward swipes changed nothing.
-  Not checked without the banner, so it may not reproduce with a healthy backend.
-  Likely cause, from the code: in `ListingsScreen` those controls sit in a non-scrolling
-  `Column` above the `LazyColumn`, leaving it almost no height. The empty state with
-  marketplace links is not scrollable either (code reading).
 - **The CI emulator smoke test never opens the map**; cover it together with the crash fix.
 
 ## Engineering hygiene
