@@ -137,8 +137,11 @@ fun MapScreen(
         }
 
         DisposableEffect(symbolManager) {
+            // Capture the value: reading the state inside onDispose yields the next manager, so
+            // the null -> manager change destroyed the new one before its first update ran.
+            val created = symbolManager
             onDispose {
-                symbolManager?.onDestroy()
+                created?.onDestroy()
             }
         }
 

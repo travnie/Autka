@@ -123,8 +123,14 @@ jobs:
             adb exec-out screencap -p > out/listings.png
             for i in 1 2 3; do adb shell uiautomator dump /sdcard/ui.xml | grep -q dumped && break; sleep 3; done
             adb pull /sdcard/ui.xml out/ui.xml
-            adb shell pidof com.autka
+            grep -o 'content-desc="Map"[^>]*bounds="[^"]*"' out/ui.xml | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | awk '{a[NR]=$1} END {if (NR != 4) {print "Map button not found" > "/dev/stderr"; exit 1} print int((a[1]+a[3])/2), int((a[2]+a[4])/2)}' > out/map-button.txt
+            adb shell input tap $(cat out/map-button.txt)
+            sleep 15
+            adb exec-out screencap -p > out/map.png
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/map.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/map.xml out/map.xml || true
             adb logcat -d > out/logcat.txt || { sleep 3; adb logcat -d > out/logcat.txt; }
+            adb shell pidof com.autka
 
       - name: Check crashes and first screen
         # pidof above already fails if the process died (Java or native). Here: no crash record
@@ -135,6 +141,9 @@ jobs:
           fi
           grep -q 'package="com.autka"' out/ui.xml || { echo "::error::Autka not in foreground"; exit 1; }
           grep -q 'Search make, model' out/ui.xml || { echo "::error::listings search field not shown"; exit 1; }
+          # "Map" as visible text is the map screen's title (the listings button only has it as a
+          # description), so this proves the tap opened that screen.
+          grep -q 'text="Map"' out/map.xml || { echo "::error::map screen not shown"; exit 1; }
 
       - name: Upload emulator screenshots
         if: always()
