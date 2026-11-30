@@ -2,11 +2,13 @@ package com.autka.data.access
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,19 +24,31 @@ internal class AccessTokenStore @Inject constructor(
 
     fun load(): AccessTokens? {
         val encoded = preferences.getString("session", null) ?: return null
-        return runCatching {
+        val keyStore = openKeystore()
+        return try {
+            val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: return discard()
             val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            if (payload.size <= IV_SIZE + 16) return discard()
             // Decryption uses the IV stored with this ciphertext.
             val cipher = sessionCipher()
             // nosemgrep: gcm-detection
             val iv = GCMParameterSpec(128, payload, 0, IV_SIZE)
-            cipher.init(Cipher.DECRYPT_MODE, key(), iv)
+            cipher.init(Cipher.DECRYPT_MODE, key, iv)
             val decrypted = cipher.doFinal(payload, IV_SIZE, payload.size - IV_SIZE)
             json.decodeFromString<AccessTokens>(decrypted.decodeToString())
-        }.getOrElse {
-            preferences.edit().remove("session").apply()
-            null
+        } catch (_: IllegalArgumentException) {
+            discard()
+        } catch (_: AEADBadTagException) {
+            discard()
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            keyStore.deleteEntry(KEY_ALIAS)
+            discard()
         }
+    }
+
+    private fun discard(): AccessTokens? {
+        preferences.edit().remove("session").apply()
+        return null
     }
 
     fun save(session: AccessTokens?) {
@@ -55,9 +69,10 @@ internal class AccessTokenStore @Inject constructor(
     // nosemgrep: gcm-detection
     private fun sessionCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
 
-    private fun key(): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: KeyGenerator
+    private fun openKeystore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    private fun key(): SecretKey =
+        openKeystore().getKey(KEY_ALIAS, null) as? SecretKey ?: KeyGenerator
             .getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
             .apply {
                 init(
@@ -69,7 +84,6 @@ internal class AccessTokenStore @Inject constructor(
                 )
             }
             .generateKey()
-    }
 
     private companion object {
         const val KEY_ALIAS = "autka-access-v1"

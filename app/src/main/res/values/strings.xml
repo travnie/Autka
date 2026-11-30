@@ -109,4 +109,5 @@
     <string name="backend_sign_out" tools:ignore="MissingTranslation">Sign out of backend</string>
     <string name="backend_sign_in_hint" tools:ignore="MissingTranslation">Sign in to load online listings and use indexed search.</string>
     <string name="backend_sign_in_failed" tools:ignore="MissingTranslation">Could not sign in to Autka. Try again.</string>
+    <string name="backend_sign_out_failed" tools:ignore="MissingTranslation">Could not sign out. Retry from the menu.</string>
 </resources>

@@ -37,13 +37,14 @@ fun AutkaApp(access: BackendAccessViewModel, onSignIn: () -> Unit) {
     val listingsViewModel: ListingsViewModel = hiltViewModel()
     val signedIn by access.signedIn.collectAsStateWithLifecycle()
     val accessOperation by access.operation.collectAsStateWithLifecycle()
-    val requiresSignIn = access.enabled && !signedIn
+    val requiresSignIn = access.enabled && signedIn == false
+    val hasSession = signedIn == true
 
-    LaunchedEffect(signedIn) {
-        if (signedIn) listingsViewModel.refresh()
+    LaunchedEffect(access, listingsViewModel) {
+        access.completedSignIns.collect { listingsViewModel.refresh() }
     }
 
-    CompositionLocalProvider(LocalBackendSignedIn provides signedIn) {
+    CompositionLocalProvider(LocalBackendSignedIn provides hasSession) {
         NavHost(navController = navController, startDestination = Routes.LISTINGS) {
             composable(Routes.LISTINGS) {
                 ListingsRoute(
@@ -54,7 +55,8 @@ fun AutkaApp(access: BackendAccessViewModel, onSignIn: () -> Unit) {
                     onSourceHealthClick = { navController.navigate(Routes.SOURCE_HEALTH) },
                     viewModel = listingsViewModel,
                     onSignIn = onSignIn.takeIf { requiresSignIn },
-                    onSignOut = if (signedIn && accessOperation != BackendAccessViewModel.Operation.Working) {
+                    canSearchOnline = !access.enabled || hasSession,
+                    onSignOut = if (hasSession && accessOperation != BackendAccessViewModel.Operation.Working) {
                         access::signOut
                     } else {
                         null

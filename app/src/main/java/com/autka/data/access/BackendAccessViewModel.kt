@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.openid.appauth.AuthorizationResponse
@@ -24,12 +26,11 @@ class BackendAccessViewModel @Inject constructor(
     private val operationState = MutableStateFlow(Operation.Idle)
     val operation = operationState.asStateFlow()
 
-    init {
-        viewModelScope.launch(Dispatchers.IO) { session.restore() }
-    }
+    private val signIns = Channel<Unit>(Channel.CONFLATED)
+    val completedSignIns = signIns.receiveAsFlow()
 
     fun beginSignIn(): Boolean {
-        if (!enabled || signedIn.value || operation.value == Operation.Working) return false
+        if (!enabled || signedIn.value != false || operation.value == Operation.Working) return false
         operationState.value = Operation.Working
         return true
     }
@@ -38,7 +39,7 @@ class BackendAccessViewModel @Inject constructor(
         if (response == null) {
             operationState.value = if (failed) Operation.Failed else Operation.Idle
         } else {
-            runOperation { session.signIn(response) }
+            runOperation(onSuccess = { signIns.trySend(Unit) }) { session.signIn(response) }
         }
     }
 
@@ -46,12 +47,13 @@ class BackendAccessViewModel @Inject constructor(
         if (operation.value != Operation.Working) runOperation { session.signOut() }
     }
 
-    private fun runOperation(block: () -> Unit) {
+    private fun runOperation(onSuccess: () -> Unit = {}, block: () -> Unit) {
         operationState.value = Operation.Working
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
                 operationState.value = Operation.Idle
+                onSuccess()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
