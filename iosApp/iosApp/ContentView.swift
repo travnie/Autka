@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject private var access: BackendAccess
+
     var body: some View {
         TabView {
             ListingsView()
@@ -23,9 +25,10 @@ struct ContentView: View {
                     Label("Sources", systemImage: "server.rack")
                 }
         }
+        .task { await access.restore() }
     }
 }
 
 #Preview {
-    ContentView()
+    ContentView().environmentObject(BackendAccess())
 }

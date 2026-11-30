@@ -5,6 +5,8 @@ import SwiftUI
 struct ListingsView: View {
     private static let pageSize = 50
 
+    @EnvironmentObject private var access: BackendAccess
+
     @State private var query = ""
     @State private var region = SearchRegion.all
     @State private var filters = ListingsFilters()
@@ -15,7 +17,7 @@ struct ListingsView: View {
     @State private var reachedEnd = false
     @State private var nextOffset = 0
     @State private var requestGeneration = 0
-    @State private var hasLoaded = false
+    @State private var loadedSessionID: UUID?
     @State private var showMarketplaces = false
     @State private var showMap = false
     @State private var showFilters = false
@@ -32,7 +34,16 @@ struct ListingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                if loadFailed {
+                BackendSignInSection()
+
+                if access.signedIn && access.operationFailed {
+                    Section {
+                        Text("Could not sign out. Retry from the menu.")
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                if loadFailed && access.signedIn {
                     Section {
                         Text("Cars could not be refreshed.")
                             .foregroundStyle(.red)
@@ -53,8 +64,10 @@ struct ListingsView: View {
                     }
                 } else if offers.isEmpty && !loadFailed {
                     Section {
-                        Text("No cars match this search yet.")
-                            .foregroundStyle(.secondary)
+                        if access.signedIn {
+                            Text("No cars match this search yet.")
+                                .foregroundStyle(.secondary)
+                        }
                         Button("Search marketplaces") {
                             showMarketplaces = true
                         }
@@ -69,7 +82,7 @@ struct ListingsView: View {
                             }
                         }
 
-                        if !reachedEnd {
+                        if access.signedIn && !reachedEnd {
                             Button {
                                 Task { await loadNextPage() }
                             } label: {
@@ -132,6 +145,15 @@ struct ListingsView: View {
                         Image(systemName: "arrow.up.right.square")
                     }
                     .accessibilityLabel("Search marketplaces")
+
+                    if access.signedIn {
+                        Menu {
+                            Button("Sign out of backend") { access.signOut() }
+                        } label: {
+                            Label("Backend session", systemImage: "person.crop.circle")
+                                .labelStyle(.iconOnly)
+                        }
+                    }
                 }
             }
             .sheet(isPresented: $showMap) {
@@ -149,18 +171,19 @@ struct ListingsView: View {
             .sheet(isPresented: $showMarketplaces) {
                 MarketplaceSearchView()
             }
-            .task {
-                guard !hasLoaded else { return }
-                hasLoaded = true
+            .task(id: access.sessionID) {
+                guard let sessionID = access.sessionID, loadedSessionID != sessionID else { return }
                 await refresh()
+                guard !Task.isCancelled else { return }
                 await loadSources()
+                if !Task.isCancelled, access.sessionID == sessionID { loadedSessionID = sessionID }
             }
         }
     }
 
     @MainActor
     private func loadSources() async {
-        guard let decoded = await SourceCatalog.fetch() else { return }
+        guard let decoded = await SourceCatalog.fetch(using: access), !Task.isCancelled else { return }
         availableSources = decoded.sorted { lhs, rhs in
             if lhs.enabled != rhs.enabled {
                 return lhs.enabled && !rhs.enabled
@@ -187,7 +210,8 @@ struct ListingsView: View {
 
     @MainActor
     private func loadPage(offset: Int, generation: Int, replacing: Bool) async {
-        guard !isLoading else { return }
+        guard access.signedIn, !isLoading else { return }
+        let sessionID = access.sessionID
         isLoading = true
         loadFailed = false
         defer {
@@ -202,10 +226,9 @@ struct ListingsView: View {
         }
 
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard requestGeneration == generation,
-                  let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode),
+            let (data, response) = try await access.data(for: URLRequest(url: url))
+            guard requestGeneration == generation, access.sessionID == sessionID, !Task.isCancelled else { return }
+            guard (200...299).contains(response.statusCode),
                   let payload = String(data: data, encoding: .utf8),
                   let decoded = OfferDecoder.shared.decodeJsonOrNull(payload: payload) else {
                 if requestGeneration == generation {
@@ -223,7 +246,7 @@ struct ListingsView: View {
             nextOffset = offset + decoded.count
             reachedEnd = decoded.count < Self.pageSize
         } catch {
-            if requestGeneration == generation {
+            if requestGeneration == generation, access.sessionID == sessionID, !Task.isCancelled {
                 loadFailed = true
             }
         }
@@ -346,5 +369,5 @@ private struct OfferRow: View {
 }
 
 #Preview {
-    ListingsView()
+    ListingsView().environmentObject(BackendAccess())
 }
