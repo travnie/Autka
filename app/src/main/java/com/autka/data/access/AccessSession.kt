@@ -4,6 +4,7 @@ import android.net.Uri
 import com.autka.BuildConfig
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -76,15 +77,15 @@ class AccessSession @Inject internal constructor(
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    private val signedInState = MutableStateFlow(false)
+    private val signedInState = MutableStateFlow<Boolean?>(null)
     val signedIn = signedInState.asStateFlow()
     private var tokens: AccessTokens? = null
     private var restored = false
 
     @Synchronized
-    internal fun restore() {
+    private fun restore() {
         if (restored || !AutkaAccess.enabled) return
-        tokens = store.load()
+        tokens = withKeystore { store.load() }
         signedInState.value = tokens != null
         restored = true
     }
@@ -136,14 +137,18 @@ class AccessSession @Inject internal constructor(
     internal fun signOut() = replace(null)
 
     private fun replace(session: AccessTokens?) {
-        try {
-            store.save(session)
-        } catch (failure: GeneralSecurityException) {
-            throw IOException("Could not encrypt the Access session", failure)
-        }
+        withKeystore { store.save(session) }
         tokens = session
         signedInState.value = session != null
         restored = true
+    }
+
+    private inline fun <T> withKeystore(block: () -> T): T = try {
+        block()
+    } catch (failure: GeneralSecurityException) {
+        throw IOException("Could not access the encrypted Autka session", failure)
+    } catch (failure: ProviderException) {
+        throw IOException("Could not access the encrypted Autka session", failure)
     }
 
     private fun requestTokens(

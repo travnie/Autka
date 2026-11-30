@@ -88,13 +88,14 @@ fun ListingsRoute(
     viewModel: ListingsViewModel = hiltViewModel(),
     onSignIn: (() -> Unit)? = null,
     onSignOut: (() -> Unit)? = null,
+    canSearchOnline: Boolean = true,
     accessOperation: Operation = Operation.Idle,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showIndexedSearch by rememberSaveable { mutableStateOf(false) }
     ListingsScreen(
         uiState = uiState,
-        onIndexedSearch = if (onSignIn == null) ({ showIndexedSearch = true }) else null,
+        onIndexedSearch = if (canSearchOnline) ({ showIndexedSearch = true }) else null,
         onQueryChange = viewModel::onQueryChange,
         onSearch = viewModel::refresh,
         onApplyFilter = viewModel::onApplyFilter,
@@ -112,7 +113,7 @@ fun ListingsRoute(
         onSignOut = onSignOut,
         accessOperation = accessOperation,
     )
-    if (showIndexedSearch && onSignIn == null) {
+    if (showIndexedSearch && canSearchOnline) {
         val query = listOfNotNull(uiState.filter.make, uiState.filter.model, uiState.filter.query)
             .filter { it.isNotBlank() }
             .joinToString(" ")
@@ -270,6 +271,17 @@ fun ListingsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (onSignOut != null && accessOperation == Operation.Failed) {
+                item(key = "backend-sign-out-error") {
+                    Text(
+                        stringResource(R.string.backend_sign_out_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
                 }
             }
 
