@@ -25,7 +25,7 @@ import okhttp3.Request
 internal object AutkaAccess {
     private const val HOST = "cargate.travny.workers.dev"
     const val RESOURCE = "https://$HOST"
-    const val REDIRECT_URI = "com.autka:/oauth/callback"
+    const val REDIRECT_URI = "${BuildConfig.APPLICATION_ID}:/oauth/callback"
     private const val ISSUER = "https://travny.cloudflareaccess.com/cdn-cgi/access/oauth"
     // Public OAuth client, Authorization Code with PKCE.
     const val CLIENT_ID = "ff1ba175-574f-4e56-bf05-843146106733"
@@ -85,7 +85,12 @@ class AccessSession @Inject internal constructor(
     @Synchronized
     private fun restore() {
         if (restored || !AutkaAccess.enabled) return
-        tokens = withKeystore { store.load() }
+        tokens = try {
+            withKeystore { store.load() }
+        } catch (failure: IOException) {
+            signedInState.value = false
+            throw failure
+        }
         signedInState.value = tokens != null
         restored = true
     }
