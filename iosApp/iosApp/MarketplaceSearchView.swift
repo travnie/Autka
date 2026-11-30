@@ -3,6 +3,8 @@ import Foundation
 import SwiftUI
 
 struct MarketplaceSearchView: View {
+    @EnvironmentObject private var access: BackendAccess
+
     @State private var make = ""
     @State private var model = ""
     @State private var region = SearchRegion.poland
@@ -49,9 +51,9 @@ struct MarketplaceSearchView: View {
         request.timeoutInterval = 20
         do {
             request.httpBody = try JSONSerialization.data(withJSONObject: ["region": "PL", "query": query])
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await access.data(for: request)
             guard !Task.isCancelled, indexedGeneration == generation,
-                  let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  response.statusCode == 200,
                   let payload = String(data: data, encoding: .utf8) else { return }
             indexedResults = IndexedPreviewDecoder.shared.decodeJsonOrNull(payload: payload)
         } catch {
@@ -103,6 +105,10 @@ struct MarketplaceSearchView: View {
                 }
 
                 if region == .poland || region == .all {
+                    BackendSignInSection()
+                }
+
+                if access.signedIn && (region == .poland || region == .all) {
                     Section {
                         Button("Indexed search (Poland)") {
                             clearIndexed()
@@ -168,11 +174,12 @@ struct MarketplaceSearchView: View {
             .onChange(of: make) { _ in clearIndexed(); refreshLinks() }
             .onChange(of: model) { _ in clearIndexed(); refreshLinks() }
             .onChange(of: region) { _ in clearIndexed(); refreshLinks() }
+            .onChange(of: access.sessionID) { _ in clearIndexed() }
             .onDisappear { clearIndexed() }
         }
     }
 }
 
 #Preview {
-    MarketplaceSearchView()
+    MarketplaceSearchView().environmentObject(BackendAccess())
 }

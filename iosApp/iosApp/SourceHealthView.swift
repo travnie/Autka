@@ -3,14 +3,18 @@ import Foundation
 import SwiftUI
 
 struct SourceHealthView: View {
+    @EnvironmentObject private var access: BackendAccess
+
     @State private var sources: [SourceHealth] = []
     @State private var isLoading = false
     @State private var loadFailed = false
-    @State private var hasLoaded = false
+    @State private var loadedSessionID: UUID?
 
     var body: some View {
         NavigationStack {
             List {
+                BackendSignInSection()
+
                 if isLoading && sources.isEmpty {
                     Section {
                         HStack {
@@ -21,7 +25,7 @@ struct SourceHealthView: View {
                     }
                 }
 
-                if loadFailed {
+                if loadFailed && access.signedIn {
                     Section {
                         Text("Source diagnostics could not be refreshed.")
                             .foregroundStyle(.red)
@@ -32,7 +36,7 @@ struct SourceHealthView: View {
                     }
                 }
 
-                if !isLoading && !loadFailed && sources.isEmpty {
+                if access.signedIn && !isLoading && !loadFailed && sources.isEmpty {
                     Section {
                         Text("No source diagnostics are available.")
                             .foregroundStyle(.secondary)
@@ -58,26 +62,29 @@ struct SourceHealthView: View {
                             Image(systemName: "arrow.clockwise")
                         }
                     }
-                    .disabled(isLoading)
+                    .disabled(isLoading || !access.signedIn)
                     .accessibilityLabel("Refresh")
                 }
             }
-            .task {
-                guard !hasLoaded else { return }
-                hasLoaded = true
+            .task(id: access.sessionID) {
+                guard let sessionID = access.sessionID, loadedSessionID != sessionID else { return }
                 await refresh()
+                if !Task.isCancelled, access.sessionID == sessionID { loadedSessionID = sessionID }
             }
         }
     }
 
     @MainActor
     private func refresh() async {
-        guard !isLoading else { return }
+        guard access.signedIn, !isLoading else { return }
+        let sessionID = access.sessionID
         isLoading = true
         loadFailed = false
         defer { isLoading = false }
 
-        guard let decoded = await SourceCatalog.fetch() else {
+        let decoded = await SourceCatalog.fetch(using: access)
+        guard !Task.isCancelled, access.sessionID == sessionID else { return }
+        guard let decoded else {
             loadFailed = true
             return
         }
@@ -175,5 +182,5 @@ private extension Array where Element == SourceHealth {
 }
 
 #Preview {
-    SourceHealthView()
+    SourceHealthView().environmentObject(BackendAccess())
 }
