@@ -75,6 +75,15 @@ Old APKs and iOS builds with the former hostname must update/rebuild; no support
 hostname after cutover. Authenticated API smoke does not verify native client authentication;
 Access remains enforced.
 
+## Android Access
+
+- Release APK: **Sign in** on Listings. System browser → Access email PIN → Autka.
+- Access app: **Autka (cargate)**. Managed OAuth redirect: `com.autka:/oauth/callback`.
+- Public OAuth client. Authorization Code + PKCE, RFC 8707 resource: `https://cargate.travny.workers.dev`.
+- Android Keystore-encrypted session. Bearer scoped to the production HTTPS origin.
+- Verify on device: sign in, close/reopen, load listings, sign out from the Listings menu.
+- Local Android debug build: no Access. CI smoke: Cloudflare service token.
+
 ## Local development
 
 ```bash

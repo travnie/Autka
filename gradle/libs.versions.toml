@@ -12,6 +12,7 @@ hiltNavigationCompose = "1.4.0"
 room = "2.8.5"
 retrofit = "3.0.0"
 okhttp = "5.5.1"
+appauth = "0.11.1"
 kotlinxSerialization = "1.13.0"
 retrofitSerialization = "3.0.0"
 coil = "3.6.3"
@@ -46,6 +47,7 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofitSerialization" }
+appauth = { group = "net.openid", name = "appauth", version.ref = "appauth" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }

@@ -24,6 +24,7 @@ android {
 
     defaultConfig {
         applicationId = "com.autka"
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.autka"
         minSdk = 26
         targetSdk = 36
         versionCode = 3
@@ -136,6 +137,7 @@ dependencies {
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp.logging)
+    implementation(libs.appauth)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

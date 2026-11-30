@@ -105,4 +105,8 @@
     <string name="indexed_search_unavailable">Search unavailable. Use marketplace links instead.</string>
     <string name="indexed_search_empty">No indexed listings found. Try marketplace links.</string>
     <string name="indexed_search_action">Search</string>
+    <string name="backend_sign_in" translatable="false">Sign in</string>
+    <string name="backend_sign_out" translatable="false">Sign out of Autka</string>
+    <string name="backend_sign_in_hint" translatable="false">Sign in to load online listings and use indexed search.</string>
+    <string name="backend_sign_in_failed" translatable="false">Could not sign in to Autka. Try again.</string>
 </resources>
