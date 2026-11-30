@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Autka</string>
 
     <!-- Listings -->
@@ -105,8 +105,8 @@
     <string name="indexed_search_unavailable">Search unavailable. Use marketplace links instead.</string>
     <string name="indexed_search_empty">No indexed listings found. Try marketplace links.</string>
     <string name="indexed_search_action">Search</string>
-    <string name="backend_sign_in" translatable="false">Sign in</string>
-    <string name="backend_sign_out" translatable="false">Sign out of Autka</string>
-    <string name="backend_sign_in_hint" translatable="false">Sign in to load online listings and use indexed search.</string>
-    <string name="backend_sign_in_failed" translatable="false">Could not sign in to Autka. Try again.</string>
+    <string name="backend_sign_in" tools:ignore="MissingTranslation">Sign in</string>
+    <string name="backend_sign_out" tools:ignore="MissingTranslation">Sign out of backend</string>
+    <string name="backend_sign_in_hint" tools:ignore="MissingTranslation">Sign in to load online listings and use indexed search.</string>
+    <string name="backend_sign_in_failed" tools:ignore="MissingTranslation">Could not sign in to Autka. Try again.</string>
 </resources>

@@ -128,7 +128,7 @@ class AccessSession @Inject internal constructor(
     internal fun reject(accessToken: String) {
         val current = tokens ?: return
         if (current.accessToken == accessToken) {
-            tokens = AccessTokens(current.accessToken, current.refreshToken, expiresAt = 0)
+            replace(current.refreshToken?.let { AccessTokens(current.accessToken, it, expiresAt = 0) })
         }
     }
 

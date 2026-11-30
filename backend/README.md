@@ -82,6 +82,7 @@ Access remains enforced.
 - Public OAuth client. Authorization Code + PKCE, RFC 8707 resource: `https://cargate.travny.workers.dev`.
 - Android Keystore-encrypted session. Bearer scoped to the production HTTPS origin.
 - Verify on device: sign in, close/reopen, load listings, sign out from the Listings menu.
+- Backend sign-out removes the session. Cached listings stay available offline.
 - Local Android debug build: no Access. CI smoke: Cloudflare service token.
 
 ## Local development
