@@ -7,6 +7,9 @@ APPLY_FIXES: all
 # Formatter output in the report artifact can be used as ready-made patches.
 # Review and apply useful fixes selectively; accepting every fix is optional.
 REPORTERS_MARKDOWN_TYPE: simple
+LLM_ADVISOR_ENABLED: true
+LLM_PROVIDER: google
+LLM_MODEL_NAME: gemini-3.5-flash-lite
 
 # REPOSITORY: secret/SAST scanning - GitHub secret scanning + Dependabot
 #   already cover this here
