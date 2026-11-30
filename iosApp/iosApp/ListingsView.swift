@@ -19,9 +19,13 @@ struct ListingsView: View {
     @State private var requestGeneration = 0
     @State private var loadedSessionID: UUID?
     @State private var showMarketplaces = false
-    @State private var navigationID = UUID()
+    @State private var contentSessionID: UUID?
     @State private var showMap = false
     @State private var showFilters = false
+
+    private var hasCurrentContent: Bool {
+        access.signedIn && contentSessionID == access.sessionID
+    }
 
     var body: some View {
         NavigationStack {
@@ -55,7 +59,7 @@ struct ListingsView: View {
                     }
                 }
 
-                if access.signedIn && isLoading && offers.isEmpty {
+                if hasCurrentContent && isLoading && offers.isEmpty {
                     Section {
                         HStack {
                             Spacer()
@@ -63,7 +67,7 @@ struct ListingsView: View {
                             Spacer()
                         }
                     }
-                } else if !access.signedIn || (offers.isEmpty && !loadFailed) {
+                } else if !hasCurrentContent || (offers.isEmpty && !loadFailed) {
                     Section {
                         if access.signedIn {
                             Text("No cars match this search yet.")
@@ -77,7 +81,7 @@ struct ListingsView: View {
                     Section {
                         ForEach(offers, id: \.id) { offer in
                             NavigationLink {
-                                if access.signedIn { OfferDetailView(offer: offer) }
+                                if hasCurrentContent { OfferDetailView(offer: offer) }
                             } label: {
                                 OfferRow(offer: offer)
                             }
@@ -117,6 +121,7 @@ struct ListingsView: View {
             }
             .refreshable {
                 await refresh()
+                if loadedSessionID != access.sessionID { await loadSources() }
             }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -126,7 +131,7 @@ struct ListingsView: View {
                         Label(String(localized: "Map", table: "Map"), systemImage: "map")
                             .labelStyle(.iconOnly)
                     }
-                    .disabled(offers.isEmpty)
+                    .disabled(!hasCurrentContent || offers.isEmpty)
 
                     Button {
                         showFilters = true
@@ -158,31 +163,30 @@ struct ListingsView: View {
                 }
             }
             .sheet(isPresented: $showMap) {
-                if access.signedIn { OffersMapView(offers: offers) }
+                if hasCurrentContent { OffersMapView(offers: offers) }
             }
             .sheet(isPresented: $showFilters) {
                 ListingsFiltersView(
                     filters: filters,
-                    availableSources: availableSources
+                    availableSources: hasCurrentContent ? availableSources : []
                 ) { updated in
                     filters = updated
                     Task { await refresh() }
                 }
-            }
-            .sheet(isPresented: $showMarketplaces) {
-                MarketplaceSearchView()
             }
             .task(id: access.sessionID) {
                 guard let sessionID = access.sessionID, loadedSessionID != sessionID else { return }
                 await refresh()
                 guard !Task.isCancelled else { return }
                 await loadSources()
-                if !Task.isCancelled, access.sessionID == sessionID { loadedSessionID = sessionID }
             }
         }
-        .id(navigationID)
+        .id(access.sessionID)
+        .sheet(isPresented: $showMarketplaces) {
+            MarketplaceSearchView()
+        }
         .onChange(of: access.sessionID) { sessionID in
-            if sessionID == nil { clearBackendContent() }
+            if sessionID != contentSessionID { clearBackendContent() }
         }
     }
 
@@ -194,24 +198,33 @@ struct ListingsView: View {
         isLoading = false
         loadFailed = false
         reachedEnd = false
+        nextOffset = 0
         showMap = false
         showFilters = false
-        navigationID = UUID()
+        contentSessionID = nil
     }
 
     @MainActor
     private func loadSources() async {
-        guard let decoded = await SourceCatalog.fetch(using: access), !Task.isCancelled else { return }
+        guard let sessionID = access.sessionID,
+              let decoded = await SourceCatalog.fetch(using: access),
+              access.sessionID == sessionID, !Task.isCancelled else { return }
         availableSources = decoded.sorted { lhs, rhs in
             if lhs.enabled != rhs.enabled {
                 return lhs.enabled && !rhs.enabled
             }
             return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
         }
+        loadedSessionID = sessionID
     }
 
     @MainActor
     private func refresh() async {
+        guard let sessionID = access.sessionID else { return }
+        if contentSessionID != sessionID {
+            clearBackendContent()
+            contentSessionID = sessionID
+        }
         requestGeneration += 1
         let generation = requestGeneration
         isLoading = false

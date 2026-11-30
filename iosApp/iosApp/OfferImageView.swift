@@ -51,10 +51,8 @@ private struct ProtectedOfferImage: View {
             image = nil
             let sessionID = access.sessionID
             guard sessionID != nil else { return }
-            if let (data, response) = try? await access.data(for: URLRequest(url: url)),
-               (200...299).contains(response.statusCode), access.sessionID == sessionID, !Task.isCancelled {
-                image = UIImage(data: data)
-            }
+            let loaded = try? await access.image(at: url)
+            if access.sessionID == sessionID, !Task.isCancelled { image = loaded }
         }
     }
 }

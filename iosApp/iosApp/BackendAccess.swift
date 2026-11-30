@@ -20,6 +20,7 @@ final class BackendAccess: ObservableObject {
     private static let redirectURI = "\(redirectScheme):/oauth/callback"
 
     private let network: URLSession
+    private let images = NSCache<NSURL, NSData>()
     private var credentials: AccessCredentials?
     private var restoring = false
     private var browserSession: ASWebAuthenticationSession?
@@ -33,6 +34,8 @@ final class BackendAccess: ObservableObject {
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 30
         network = URLSession(configuration: config, delegate: NoAccessRedirects(), delegateQueue: nil)
+        images.countLimit = 48
+        images.totalCostLimit = 8 * 1024 * 1024
     }
 
     nonisolated static func owns(_ url: URL) -> Bool {
@@ -111,6 +114,18 @@ final class BackendAccess: ObservableObject {
         return retry
     }
 
+    func image(at url: URL) async throws -> UIImage? {
+        guard Self.owns(url), let sessionID else { return nil }
+        if let cached = images.object(forKey: url as NSURL) {
+            return UIImage(data: cached as Data)
+        }
+        let (data, response) = try await self.data(for: URLRequest(url: url))
+        guard self.sessionID == sessionID, (200...299).contains(response.statusCode),
+              !Task.isCancelled, let image = UIImage(data: data) else { return nil }
+        images.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
+        return image
+    }
+
     private func send(
         _ request: URLRequest, bearer: String, session: UUID
     ) async throws -> (Data, HTTPURLResponse) {
@@ -165,6 +180,7 @@ final class BackendAccess: ObservableObject {
         try AccessKeychain.save(session)
         credentials = session
         if session == nil {
+            images.removeAllObjects()
             sessionID = nil
         } else if sessionID == nil {
             sessionID = UUID()

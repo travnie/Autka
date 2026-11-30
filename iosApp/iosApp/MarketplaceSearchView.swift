@@ -39,7 +39,8 @@ struct MarketplaceSearchView: View {
 
     @MainActor
     private func searchIndexed(query: String, generation: Int) async {
-        guard !Task.isCancelled, indexedGeneration == generation else { return }
+        guard let sessionID = access.sessionID,
+              !Task.isCancelled, indexedGeneration == generation else { return }
         indexedLoading = true
         defer {
             if indexedGeneration == generation { indexedLoading = false; indexedAttempted = true }
@@ -52,7 +53,7 @@ struct MarketplaceSearchView: View {
         do {
             request.httpBody = try JSONSerialization.data(withJSONObject: ["region": "PL", "query": query])
             let (data, response) = try await access.data(for: request)
-            guard !Task.isCancelled, indexedGeneration == generation,
+            guard !Task.isCancelled, indexedGeneration == generation, access.sessionID == sessionID,
                   response.statusCode == 200,
                   let payload = String(data: data, encoding: .utf8) else { return }
             indexedResults = IndexedPreviewDecoder.shared.decodeJsonOrNull(payload: payload)
