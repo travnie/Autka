@@ -11,13 +11,16 @@ struct SourceHealthView: View {
     @State private var loadedSessionID: UUID?
 
     private var isLoading: Bool { access.signedIn && loadingSessionID == access.sessionID }
+    private var currentSources: [SourceHealth] {
+        access.signedIn && loadedSessionID == access.sessionID ? sources : []
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 BackendSignInSection()
 
-                if isLoading && sources.isEmpty {
+                if isLoading && currentSources.isEmpty {
                     Section {
                         HStack {
                             Spacer()
@@ -38,17 +41,15 @@ struct SourceHealthView: View {
                     }
                 }
 
-                if access.signedIn && !isLoading && !loadFailed && sources.isEmpty {
+                if access.signedIn && !isLoading && !loadFailed && currentSources.isEmpty {
                     Section {
                         Text("No source diagnostics are available.")
                             .foregroundStyle(.secondary)
                     }
                 }
 
-                if access.signedIn {
-                    ForEach(sources, id: \.id) { source in
-                        SourceHealthRow(source: source)
-                    }
+                ForEach(currentSources, id: \.id) { source in
+                    SourceHealthRow(source: source)
                 }
             }
             .navigationTitle("Sources")
@@ -60,7 +61,7 @@ struct SourceHealthView: View {
                     Button {
                         Task { await refresh() }
                     } label: {
-                        if isLoading && !sources.isEmpty {
+                        if isLoading && !currentSources.isEmpty {
                             ProgressView()
                         } else {
                             Image(systemName: "arrow.clockwise")
