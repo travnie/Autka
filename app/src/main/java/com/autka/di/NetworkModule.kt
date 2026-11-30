@@ -50,7 +50,14 @@ object NetworkModule {
                 val token = access.accessToken() ?: throw IOException("Autka sign-in required")
                 val authorized = request.newBuilder().header("Authorization", "Bearer $token").build()
                 val response = chain.proceed(authorized)
-                if (response.code == 401) access.reject(token)
+                if (response.code == 401) {
+                    try {
+                        access.reject(token)
+                    } catch (failure: IOException) {
+                        response.close()
+                        throw failure
+                    }
+                }
                 response
             }
             .addInterceptor(logging)

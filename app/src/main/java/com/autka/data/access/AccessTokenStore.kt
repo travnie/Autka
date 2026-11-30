@@ -24,8 +24,11 @@ internal class AccessTokenStore @Inject constructor(
         val encoded = preferences.getString("session", null) ?: return null
         return runCatching {
             val payload = Base64.decode(encoded, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, payload, 0, IV_SIZE))
+            // Decryption uses the IV stored with this ciphertext.
+            val cipher = sessionCipher()
+            // nosemgrep: gcm-detection
+            val iv = GCMParameterSpec(128, payload, 0, IV_SIZE)
+            cipher.init(Cipher.DECRYPT_MODE, key(), iv)
             val decrypted = cipher.doFinal(payload, IV_SIZE, payload.size - IV_SIZE)
             json.decodeFromString<AccessTokens>(decrypted.decodeToString())
         }.getOrElse {
@@ -39,7 +42,7 @@ internal class AccessTokenStore @Inject constructor(
         if (session == null) {
             edit.remove("session")
         } else {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            val cipher = sessionCipher()
             cipher.init(Cipher.ENCRYPT_MODE, key())
             check(cipher.iv.size == IV_SIZE)
             val encrypted = cipher.doFinal(json.encodeToString(session).encodeToByteArray())
@@ -48,6 +51,10 @@ internal class AccessTokenStore @Inject constructor(
         if (!edit.commit()) throw IOException("Could not save Access session")
     }
 
+    // Android Keystore generates a fresh IV for each encryption.
+    // nosemgrep: gcm-detection
+    private fun sessionCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         return keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: KeyGenerator
@@ -55,6 +62,7 @@ internal class AccessTokenStore @Inject constructor(
             .apply {
                 init(
                     KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .setRandomizedEncryptionRequired(true)
                         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .build(),
