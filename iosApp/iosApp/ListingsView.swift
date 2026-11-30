@@ -19,6 +19,7 @@ struct ListingsView: View {
     @State private var requestGeneration = 0
     @State private var loadedSessionID: UUID?
     @State private var showMarketplaces = false
+    @State private var navigationID = UUID()
     @State private var showMap = false
     @State private var showFilters = false
 
@@ -54,7 +55,7 @@ struct ListingsView: View {
                     }
                 }
 
-                if isLoading && offers.isEmpty {
+                if access.signedIn && isLoading && offers.isEmpty {
                     Section {
                         HStack {
                             Spacer()
@@ -62,7 +63,7 @@ struct ListingsView: View {
                             Spacer()
                         }
                     }
-                } else if offers.isEmpty && !loadFailed {
+                } else if !access.signedIn || (offers.isEmpty && !loadFailed) {
                     Section {
                         if access.signedIn {
                             Text("No cars match this search yet.")
@@ -76,7 +77,7 @@ struct ListingsView: View {
                     Section {
                         ForEach(offers, id: \.id) { offer in
                             NavigationLink {
-                                OfferDetailView(offer: offer)
+                                if access.signedIn { OfferDetailView(offer: offer) }
                             } label: {
                                 OfferRow(offer: offer)
                             }
@@ -157,7 +158,7 @@ struct ListingsView: View {
                 }
             }
             .sheet(isPresented: $showMap) {
-                OffersMapView(offers: offers)
+                if access.signedIn { OffersMapView(offers: offers) }
             }
             .sheet(isPresented: $showFilters) {
                 ListingsFiltersView(
@@ -179,6 +180,23 @@ struct ListingsView: View {
                 if !Task.isCancelled, access.sessionID == sessionID { loadedSessionID = sessionID }
             }
         }
+        .id(navigationID)
+        .onChange(of: access.sessionID) { sessionID in
+            if sessionID == nil { clearBackendContent() }
+        }
+    }
+
+    private func clearBackendContent() {
+        requestGeneration += 1
+        loadedSessionID = nil
+        offers = []
+        availableSources = []
+        isLoading = false
+        loadFailed = false
+        reachedEnd = false
+        showMap = false
+        showFilters = false
+        navigationID = UUID()
     }
 
     @MainActor

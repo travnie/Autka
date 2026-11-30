@@ -6,9 +6,11 @@ struct SourceHealthView: View {
     @EnvironmentObject private var access: BackendAccess
 
     @State private var sources: [SourceHealth] = []
-    @State private var isLoading = false
+    @State private var loadingSessionID: UUID?
     @State private var loadFailed = false
     @State private var loadedSessionID: UUID?
+
+    private var isLoading: Bool { access.signedIn && loadingSessionID == access.sessionID }
 
     var body: some View {
         NavigationStack {
@@ -43,8 +45,10 @@ struct SourceHealthView: View {
                     }
                 }
 
-                ForEach(sources, id: \.id) { source in
-                    SourceHealthRow(source: source)
+                if access.signedIn {
+                    ForEach(sources, id: \.id) { source in
+                        SourceHealthRow(source: source)
+                    }
                 }
             }
             .navigationTitle("Sources")
@@ -69,18 +73,25 @@ struct SourceHealthView: View {
             .task(id: access.sessionID) {
                 guard let sessionID = access.sessionID, loadedSessionID != sessionID else { return }
                 await refresh()
-                if !Task.isCancelled, access.sessionID == sessionID { loadedSessionID = sessionID }
+            }
+            .onChange(of: access.sessionID) { sessionID in
+                if sessionID == nil {
+                    sources = []
+                    loadedSessionID = nil
+                    loadFailed = false
+                }
             }
         }
     }
 
     @MainActor
     private func refresh() async {
-        guard access.signedIn, !isLoading else { return }
-        let sessionID = access.sessionID
-        isLoading = true
+        guard let sessionID = access.sessionID, loadingSessionID != sessionID else { return }
+        loadingSessionID = sessionID
         loadFailed = false
-        defer { isLoading = false }
+        defer {
+            if loadingSessionID == sessionID { loadingSessionID = nil }
+        }
 
         let decoded = await SourceCatalog.fetch(using: access)
         guard !Task.isCancelled, access.sessionID == sessionID else { return }
@@ -89,6 +100,7 @@ struct SourceHealthView: View {
             return
         }
         sources = decoded.sortedForDisplay
+        loadedSessionID = sessionID
     }
 }
 
