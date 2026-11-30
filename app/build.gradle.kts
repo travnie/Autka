@@ -24,7 +24,7 @@ android {
 
     defaultConfig {
         applicationId = "com.autka"
-        manifestPlaceholders["appAuthRedirectScheme"] = "com.autka"
+        manifestPlaceholders["appAuthRedirectScheme"] = requireNotNull(applicationId)
         minSdk = 26
         targetSdk = 36
         versionCode = 3
