@@ -1,0 +1,70 @@
+package com.autka.data.access
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.inject.Inject
+import kotlinx.serialization.json.Json
+
+internal class AccessTokenStore @Inject constructor(
+    @param:ApplicationContext context: Context,
+    private val json: Json,
+) {
+    private val preferences = context.getSharedPreferences("autka_access", Context.MODE_PRIVATE)
+
+    fun load(): AccessTokens? {
+        val encoded = preferences.getString("session", null) ?: return null
+        return runCatching {
+            val payload = Base64.decode(encoded, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, payload, 0, IV_SIZE))
+            val decrypted = cipher.doFinal(payload, IV_SIZE, payload.size - IV_SIZE)
+            json.decodeFromString<AccessTokens>(decrypted.decodeToString())
+        }.getOrElse {
+            preferences.edit().remove("session").apply()
+            null
+        }
+    }
+
+    fun save(session: AccessTokens?) {
+        val edit = preferences.edit()
+        if (session == null) {
+            edit.remove("session")
+        } else {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            check(cipher.iv.size == IV_SIZE)
+            val encrypted = cipher.doFinal(json.encodeToString(session).encodeToByteArray())
+            edit.putString("session", Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP))
+        }
+        if (!edit.commit()) throw IOException("Could not save Access session")
+    }
+
+    private fun key(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: KeyGenerator
+            .getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            .apply {
+                init(
+                    KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .build(),
+                )
+            }
+            .generateKey()
+    }
+
+    private companion object {
+        const val KEY_ALIAS = "autka-access-v1"
+        const val IV_SIZE = 12
+    }
+}

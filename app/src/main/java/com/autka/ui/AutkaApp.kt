@@ -1,12 +1,16 @@
 package com.autka.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.autka.data.access.BackendAccessViewModel
 import com.autka.feature.detail.OfferDetailRoute
 import com.autka.feature.importcalc.ImportCalculatorRoute
 import com.autka.feature.listings.ListingsRoute
@@ -26,9 +30,16 @@ private object Routes {
 }
 
 @Composable
-fun AutkaApp() {
+fun AutkaApp(access: BackendAccessViewModel, onSignIn: () -> Unit) {
     val navController = rememberNavController()
     val listingsViewModel: ListingsViewModel = hiltViewModel()
+    val signedIn by access.signedIn.collectAsStateWithLifecycle()
+    val accessOperation by access.operation.collectAsStateWithLifecycle()
+    val requiresSignIn = access.enabled && !signedIn
+
+    LaunchedEffect(signedIn) {
+        if (signedIn) listingsViewModel.refresh()
+    }
 
     NavHost(navController = navController, startDestination = Routes.LISTINGS) {
         composable(Routes.LISTINGS) {
@@ -39,6 +50,13 @@ fun AutkaApp() {
                 onVinDecoderClick = { navController.navigate(Routes.VIN_DECODER) },
                 onSourceHealthClick = { navController.navigate(Routes.SOURCE_HEALTH) },
                 viewModel = listingsViewModel,
+                onSignIn = onSignIn.takeIf { requiresSignIn },
+                onSignOut = if (signedIn && accessOperation != BackendAccessViewModel.Operation.Working) {
+                    access::signOut
+                } else {
+                    null
+                },
+                accessOperation = accessOperation,
             )
         }
         composable(

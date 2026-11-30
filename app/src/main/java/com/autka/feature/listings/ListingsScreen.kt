@@ -67,6 +67,7 @@ import com.autka.core.model.ExchangeRates
 import com.autka.core.model.Region
 import com.autka.core.model.SavedSearch
 import com.autka.core.model.SearchFilter
+import com.autka.data.access.BackendAccessViewModel.Operation
 import com.autka.data.remote.backend.INDEXED_QUERY_MAX_UTF16_UNITS
 import com.autka.data.remote.backend.takeUtf16Units
 import com.autka.feature.external.MarketplaceLinksRow
@@ -85,12 +86,15 @@ fun ListingsRoute(
     onVinDecoderClick: () -> Unit,
     onSourceHealthClick: () -> Unit,
     viewModel: ListingsViewModel = hiltViewModel(),
+    onSignIn: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null,
+    accessOperation: Operation = Operation.Idle,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showIndexedSearch by rememberSaveable { mutableStateOf(false) }
     ListingsScreen(
         uiState = uiState,
-        onIndexedSearch = { showIndexedSearch = true },
+        onIndexedSearch = if (onSignIn == null) ({ showIndexedSearch = true }) else null,
         onQueryChange = viewModel::onQueryChange,
         onSearch = viewModel::refresh,
         onApplyFilter = viewModel::onApplyFilter,
@@ -104,8 +108,11 @@ fun ListingsRoute(
         onImportCalculatorClick = onImportCalculatorClick,
         onVinDecoderClick = onVinDecoderClick,
         onSourceHealthClick = onSourceHealthClick,
+        onSignIn = onSignIn,
+        onSignOut = onSignOut,
+        accessOperation = accessOperation,
     )
-    if (showIndexedSearch) {
+    if (showIndexedSearch && onSignIn == null) {
         val query = listOfNotNull(uiState.filter.make, uiState.filter.model, uiState.filter.query)
             .filter { it.isNotBlank() }
             .joinToString(" ")
@@ -132,6 +139,9 @@ fun ListingsScreen(
     onVinDecoderClick: () -> Unit,
     onSourceHealthClick: () -> Unit,
     onIndexedSearch: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null,
+    accessOperation: Operation = Operation.Idle,
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var showMore by remember { mutableStateOf(false) }
@@ -173,6 +183,12 @@ fun ListingsScreen(
                                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
                                 onClick = { showMore = false; onSourceHealthClick() },
                             )
+                            if (onSignOut != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.backend_sign_out)) },
+                                    onClick = { showMore = false; onSignOut() },
+                                )
+                            }
                         }
                     }
                 },
@@ -234,6 +250,29 @@ fun ListingsScreen(
                 }
             }
 
+            if (onSignIn != null) {
+                item(key = "backend-sign-in") {
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (accessOperation == Operation.Failed) R.string.backend_sign_in_failed
+                                    else R.string.backend_sign_in_hint,
+                                ),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            TextButton(onClick = onSignIn, enabled = accessOperation != Operation.Working) {
+                                Text(stringResource(R.string.backend_sign_in))
+                            }
+                        }
+                    }
+                }
+            }
+
             if (onIndexedSearch != null && Region.POLAND in uiState.filter.regions) {
                 item(key = "indexed-search") {
                     TextButton(onClick = onIndexedSearch, modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -262,13 +301,13 @@ fun ListingsScreen(
                 }
             }
 
-            if (uiState.errorMessage != null) {
+            if (uiState.errorMessage != null && onSignIn == null) {
                 item(key = "refresh-error") {
                     RefreshErrorBanner(onRetry = onSearch)
                 }
             }
 
-            if (uiState.failedSources.isNotEmpty()) {
+            if (uiState.failedSources.isNotEmpty() && onSignIn == null) {
                 item(key = "failed-sources") {
                     SourceWarningBanner(
                         failedSources = uiState.failedSources,

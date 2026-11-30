@@ -1,6 +1,8 @@
 package com.autka.di
 
 import com.autka.BuildConfig
+import com.autka.data.access.AccessSession
+import com.autka.data.access.AutkaAccess
 import com.autka.data.remote.backend.BackendApi
 import com.autka.data.remote.rates.NbpApi
 import com.autka.data.remote.vin.VpicApi
@@ -14,6 +16,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
@@ -30,7 +33,7 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttp(): OkHttpClient {
+    fun provideOkHttp(access: AccessSession): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
@@ -39,6 +42,17 @@ object NetworkModule {
             }
         }
         return OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request()
+                if (!AutkaAccess.enabled || !AutkaAccess.owns(request.url)) {
+                    return@addInterceptor chain.proceed(request)
+                }
+                val token = access.accessToken() ?: throw IOException("Autka sign-in required")
+                val authorized = request.newBuilder().header("Authorization", "Bearer $token").build()
+                val response = chain.proceed(authorized)
+                if (response.code == 401) access.reject(token)
+                response
+            }
             .addInterceptor(logging)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
