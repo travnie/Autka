@@ -137,7 +137,7 @@ The Worker lives in [`backend/`](backend/) and has its own setup and operations 
 | [`backend/README.md`](backend/README.md) | Backend API, ingestion and operations |
 | [`docs/THIRD_PARTY_NOTICES`](docs/THIRD_PARTY_NOTICES) | Ownership and licensing boundary for third-party material |
 
-## License
+## [License](LICENSE) <picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-dark.png"><source media="(prefers-color-scheme: light)" srcset="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-light.png"><img src="https://github.com/github/github-mcp-server/blob/main/pkg/octicons/icons/law-light.png" width="20" height="20" alt="law"></picture>
 
 Original source code and documentation are licensed under [Apache-2.0](LICENSE).
 Marketplace data, names, trademarks, logos and linked media are not covered by that
