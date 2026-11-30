@@ -41,7 +41,7 @@ struct ListingsView: View {
 
                 BackendSignInSection()
 
-                if access.signedIn && access.operationFailed {
+                if access.failure == .signOut {
                     Section {
                         Text("Could not sign out. Retry from the menu.")
                             .foregroundStyle(.red)

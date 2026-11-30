@@ -7,10 +7,12 @@ import UIKit
 
 @MainActor
 final class BackendAccess: ObservableObject {
+    enum Failure { case restore, signIn, signOut }
+
     @Published private(set) var sessionID: UUID?
     @Published private(set) var restored = false
     @Published private(set) var working = false
-    @Published private(set) var operationFailed = false
+    @Published private(set) var failure: Failure?
 
     var signedIn: Bool { sessionID != nil }
 
@@ -47,14 +49,16 @@ final class BackendAccess: ObservableObject {
     }
 
     func restore() async {
-        guard !restored, !restoring else { return }
+        guard !restored || failure == .restore, !restoring else { return }
         restoring = true
+        restored = false
+        failure = nil
         defer { restoring = false }
         do {
             credentials = try await Task.detached { try AccessKeychain.load() }.value
             if credentials != nil { sessionID = UUID() }
         } catch {
-            operationFailed = true
+            failure = .restore
         }
         restored = true
     }
@@ -62,7 +66,7 @@ final class BackendAccess: ObservableObject {
     func signIn() async {
         guard restored, !signedIn, !working else { return }
         working = true
-        operationFailed = false
+        failure = nil
         defer { working = false }
 
         do {
@@ -82,18 +86,18 @@ final class BackendAccess: ObservableObject {
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return
         } catch {
-            operationFailed = true
+            failure = .signIn
         }
     }
 
     func signOut() {
         guard !working else { return }
-        operationFailed = false
+        failure = nil
         do {
             try replace(nil)
             refreshTask?.cancel()
         } catch {
-            operationFailed = true
+            failure = .signOut
         }
     }
 
