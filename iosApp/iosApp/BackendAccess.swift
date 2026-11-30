@@ -96,25 +96,45 @@ final class BackendAccess: ObservableObject {
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, Self.owns(url) else { throw AccessError.invalidResponse }
-        let currentSession = sessionID
+        guard let sessionID else { throw AccessError.signInRequired }
         let token = try await accessToken()
+        let result = try await send(request, bearer: token, session: sessionID)
+        guard result.1.statusCode == 401 else { return result }
+
+        try expire(token)
+        let method = request.httpMethod?.uppercased() ?? "GET"
+        guard method == "GET" || method == "HEAD", self.sessionID == sessionID else { return result }
         try Task.checkCancellation()
-        guard sessionID == currentSession else { throw AccessError.signInRequired }
+        let renewed = try await accessToken()
+        let retry = try await send(request, bearer: renewed, session: sessionID)
+        if retry.1.statusCode == 401 { try expire(renewed) }
+        return retry
+    }
+
+    private func send(
+        _ request: URLRequest, bearer: String, session: UUID
+    ) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
+        guard sessionID == session else { throw AccessError.signInRequired }
         var authorized = request
-        authorized.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        authorized.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await network.data(for: authorized)
+        guard sessionID == session else { throw AccessError.signInRequired }
         guard let http = response as? HTTPURLResponse else { throw AccessError.invalidResponse }
-        if http.statusCode == 401, var current = credentials, current.accessToken == token,
-           current.expiresAt != .distantPast {
-            if current.refreshToken == nil {
-                try replace(nil)
-            } else {
-                current.expiresAt = .distantPast
-                credentials = current
-                try AccessKeychain.save(current)
-            }
-        }
         return (data, http)
+    }
+
+    private func expire(_ token: String) throws {
+        guard var current = credentials, current.accessToken == token, current.expiresAt != .distantPast else {
+            return
+        }
+        if current.refreshToken == nil {
+            try replace(nil)
+        } else {
+            current.expiresAt = .distantPast
+            credentials = current
+            try AccessKeychain.save(current)
+        }
     }
 
     private func accessToken() async throws -> String {
@@ -295,7 +315,7 @@ private final class NoAccessRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         completionHandler(nil)
     }
