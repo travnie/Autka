@@ -30,6 +30,11 @@ updates:
     rebase-strategy: "disabled"
     commit-message:
       prefix: "deps"
+    # CodeQL's Kotlin extractor (bundle 2.27.6) rejects Kotlin >= 2.4.30, failing the
+    # java-kotlin analysis. Drop this once a CodeQL bundle supports the newer Kotlin.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.4.30"]
     groups:
       # Roll all AndroidX/Compose/Jetpack bumps into one PR.
       androidx:
