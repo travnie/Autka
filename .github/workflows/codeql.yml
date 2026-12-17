@@ -42,9 +42,6 @@ jobs:
     name: CodeQL (${{ matrix.language }})
     runs-on: ${{ matrix.required && matrix.runner || 'ubuntu-slim' }}
     timeout-minutes: 60
-    # CodeQL supports Kotlin < 2.4.30, the repo uses 2.5.0 (since #314): java-kotlin
-    # fails at the compile step. Non-blocking until CodeQL supports Kotlin 2.5; then drop this line.
-    continue-on-error: ${{ matrix.language == 'java-kotlin' }}
     permissions:
       contents: read
       actions: read
@@ -90,8 +87,12 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
 
+      # CodeQL supports Kotlin < 2.4.30, the repo uses 2.5.0 (since #314): this step and
+      # Analyze fail for java-kotlin. Job-level continue-on-error still leaves the check red,
+      # so tolerate failure per step until CodeQL supports Kotlin 2.5; then drop both lines.
       - name: Compile Android and test sources
         if: matrix.required && matrix.language == 'java-kotlin'
+        continue-on-error: true
         run: >-
           ./gradlew --no-daemon --no-build-cache --no-configuration-cache --stacktrace
           :app:assembleDebug :app:compileDebugUnitTestKotlin :shared:compileAndroidHostTest
@@ -115,6 +116,7 @@ jobs:
 
       - name: Analyze
         if: matrix.required
+        continue-on-error: ${{ matrix.language == 'java-kotlin' }}
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: "/language:${{ matrix.language }}"
