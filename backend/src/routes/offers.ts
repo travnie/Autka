@@ -34,9 +34,7 @@ offersRouter.get("/offers", async (c) => {
   };
 
   const sortRaw = q.sort;
-  const requestedSort = (SORTS as readonly string[]).includes(sortRaw)
-    ? (sortRaw as SearchFilter["sort"])
-    : "NEWEST";
+  const requestedSort = SORTS.find((sort) => sort === sortRaw) ?? "NEWEST";
   const priceSortRequested = requestedSort === "PRICE_ASC" || requestedSort === "PRICE_DESC";
   const priceFilterRequested = num(q.minPrice) != null || num(q.maxPrice) != null;
 
