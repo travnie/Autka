@@ -116,7 +116,7 @@ marketplace endpoints.
 
 ## Development
 
-Android development requires JDK 17 and a recent Android Studio:
+Android development requires JDK 21 and a recent Android Studio:
 
 ```bash
 ./gradlew assembleDebug
