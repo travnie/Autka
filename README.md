@@ -33,42 +33,38 @@
 > [!IMPORTANT]
 > **Current blocker / Obecna blokada**
 >
-> **EN:** Autka is currently limited less by code than by access to lawful, reliable
-> listing data. Scraping marketplaces is not the direction of this project, while
-> arranging a licensed feed or a business partnership with a major platform such as OLX
-> is not something a small independent project can do overnight. Leads to legal data
-> providers, API/feed access, relevant contacts, or concrete collaboration offers are
-> very welcome.
+> **EN:** Growth limited less by code than by access to lawful, reliable listing data.
+> Scraping marketplaces is not the project's direction; a licensed feed or business
+> partnership with a major platform such as OLX is not achievable overnight for a small
+> independent project. Very welcome: leads to legal data providers, API/feed access,
+> relevant contacts, concrete collaboration offers.
 >
-> **PL:** Rozwój projektu Autka ogranicza dziś nie tyle kod, co dostęp do legalnych i
-> wiarygodnych danych ogłoszeniowych. Scraping serwisów nie jest kierunkiem tego projektu,
-> a dogadanie licencjonowanego feedu lub współpracy biznesowej z dużą platformą typu OLX
-> nie jest dla małego, niezależnego projektu sprawą do załatwienia od ręki. Kontakty do
-> legalnych dostawców danych, dostęp do API/feedów albo konkretne propozycje współpracy są
-> bardzo mile widziane.
+> **PL:** Rozwój Autki ogranicza dziś nie tyle kod, co dostęp do legalnych i wiarygodnych
+> danych ogłoszeniowych. Scraping serwisów nie jest kierunkiem projektu, a licencjonowany
+> feed lub współpraca biznesowa z dużą platformą typu OLX nie jest dla małego, niezależnego
+> projektu sprawą do załatwienia od ręki. Bardzo mile widziane: kontakty do legalnych
+> dostawców danych, dostęp do API/feedów, konkretne propozycje współpracy.
 
 ## What Autka is
 
-Buying a car across borders means jumping between marketplaces, currencies, filters,
-auction sites and import calculators. Autka is an attempt to make that decision process
-feel like one product instead of twelve browser tabs.
-
-When a lawful listing feed is available, the backend can normalize it into one catalogue.
-When a marketplace cannot be ingested, Autka keeps the user's search intent and hands the
-search off to the original site through a deep-link instead of scraping it. For cars from
-the USA, the same app can estimate what the vehicle may cost after shipping, duty, Polish
-excise and VAT.
-
-> Formerly **CarGate**.
+- Cross-border car buying means jumping between marketplaces, currencies, filters, auction
+  sites and import calculators; Autka is an attempt to make that decision process one
+  product instead of twelve browser tabs.
+- Lawful listing feed available -> backend normalizes it into one catalogue.
+- Marketplace not ingestible -> Autka keeps the user's search intent and hands the search
+  off to the original site through a deep-link instead of scraping it.
+- Cars from the USA -> estimate what the vehicle may cost after shipping, duty, Polish
+  excise and VAT.
+- Formerly **CarGate**.
 
 ## What already works
 
-- **Search, filters and sorting** over the connected/cached catalogue, including make,
-  price, year, mileage, fuel, transmission, region and source.
+- **Search, filters and sorting** over the connected/cached catalogue: make, price, year,
+  mileage, fuel, transmission, region and source.
 - **Marketplace hand-off** to original PL/EU/US search pages when Autka has no licensed
   feed for that source.
-- **USA → Poland import calculator**, available both from a listing and as a standalone
-  tool, with shipping, customs duty, excise and VAT breakdowns.
+- **USA → Poland import calculator**, from a listing and as a standalone tool, with
+  shipping, customs duty, excise and VAT breakdowns.
 - **PLN / EUR / USD comparison** using NBP exchange rates, with explicit stale-rate
   fallback rather than silently pretending cached rates are current.
 - **Map view**, **source-status diagnostics** and an import-service directory.
@@ -82,10 +78,8 @@ shipping, tax and relief rules can change the final amount.
 
 ## Looking for data and business partners
 
-The most useful contribution to Autka right now is not another scraper. It is a lawful
-way to make the catalogue real.
-
-Potential fits include:
+The most useful contribution right now is not another scraper but a lawful way to make
+the catalogue real. Potential fits:
 
 - marketplaces, aggregators or data vendors able to license search/listing data;
 - dealers and importers willing to provide an authorised JSON/CSV/API inventory feed;
@@ -100,19 +94,18 @@ A first integration does not need to be enormous. It does need enough structured
 normalize each listing into Autka's offer model: stable source/id, title, make and model,
 price/currency, fuel, transmission, region and original listing URL, plus clear update and
 expiry semantics. Optional fields such as year, mileage, location and images make the
-result substantially more useful. See [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for
-the full boundary and partner checklist.
+result substantially more useful. Full boundary and partner checklist:
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
 ## Current project state
 
-The Android app and Cloudflare backend are functional, but Autka deliberately does not
-fabricate production inventory. Sample offers are opt-in for debug/demo builds only. Until
-a compliant live provider is connected, the internal production catalogue can be empty
-and marketplace deep-links remain the main hand-off for unsupported sources.
-
-That makes the project useful today as an import-cost/search companion, while the full
-aggregator vision depends on data partnerships rather than reverse-engineering private
-marketplace endpoints.
+- The Android app and Cloudflare backend are functional, but Autka deliberately does not
+  fabricate production inventory.
+- Sample offers are opt-in for debug/demo builds only.
+- Until a compliant live provider is connected, the internal production catalogue can be
+  empty and marketplace deep-links remain the main hand-off for unsupported sources.
+- Useful today as an import-cost/search companion; the full aggregator vision depends on
+  data partnerships rather than reverse-engineering private marketplace endpoints.
 
 ## Development
 
@@ -155,4 +148,3 @@ license. See [THIRD_PARTY_NOTICES](docs/THIRD_PARTY_NOTICES).
 <i>❝“The great thing about predictions is that you can be wrong.”— Chris Wiggins❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
-
