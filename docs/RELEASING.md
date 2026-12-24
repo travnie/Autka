@@ -1,9 +1,8 @@
 # Releasing Autka
 
-This guide covers the repository's current GitHub release path and the extra work required
-for store distribution. The release workflow is intentionally strict about signing: do not
-cut a public release until the signing key is backed up and the required secrets are in
-place.
+Current GitHub release path plus the extra work required for store distribution. The
+release workflow is intentionally strict about signing: do not cut a public release until
+the signing key is backed up and the required secrets are in place.
 
 ## 1. Bump the app version
 
@@ -28,8 +27,8 @@ fastlane/metadata/android/pl-PL/changelogs/<versionCode>.txt
 ## 2. Signing key
 
 Local `assembleRelease` builds may be unsigned when no signing environment is supplied.
-The GitHub release workflow is different: it requires a valid release keystore and all four
-Actions secrets before it will build/publish artifacts.
+The GitHub release workflow is different: it requires a valid release keystore and all
+four Actions secrets before it will build/publish artifacts.
 
 Generate the keystore once and keep it for the lifetime of the app identity:
 
@@ -54,8 +53,8 @@ Configure these Actions secrets:
 | `KEY_ALIAS` | Signing alias, e.g. `autka` |
 | `KEY_PASSWORD` | Key password |
 
-`.github/workflows/release.yml` decodes the keystore, verifies the alias/passwords and only
-then runs the signed APK/AAB build.
+`.github/workflows/release.yml` decodes the keystore, verifies the alias/passwords and
+only then runs the signed APK/AAB build.
 
 ## 3. Create the GitHub release
 
@@ -66,25 +65,25 @@ then replaces assets on `autka-latest`. Manual recovery: dispatch `小车` on `m
 ## 4. Google Play
 
 Use the AAB from the release workflow for Play distribution. Store text and graphics live
-under `fastlane/metadata/android/` and can be used through Fastlane or copied into the Play
-Console.
+under `fastlane/metadata/android/` and can be used through Fastlane or copied into the
+Play Console.
 
-Before each store submission, re-check the Play data-safety declaration against the actual
-release. The current Android manifest declares only:
+Before each store submission, re-check the Play data-safety declaration against the
+actual release. The current Android manifest declares only:
 
 - `INTERNET`;
 - `ACCESS_NETWORK_STATE`.
 
-The repository currently contains no advertising or analytics SDK integration, but that is
-not a substitute for reviewing the deployed backend behavior and current store-policy
-questions. Search/filter requests are sent to the Autka backend, so answer the form based on
-what the released app and service actually do at that time.
+The repository currently contains no advertising or analytics SDK integration, but that
+is not a substitute for reviewing the deployed backend behavior and current store-policy
+questions. Search/filter requests are sent to the Autka backend, so answer the form based
+on what the released app and service actually do at that time.
 
 ## 5. F-Droid
 
 Autka is structured to remain friendly to FOSS distribution: the app source is
-Apache-2.0-licensed, the map uses osmdroid/OpenStreetMap rather than Google Maps, and local
-release builds do not require proprietary signing tooling.
+Apache-2.0-licensed, the map uses osmdroid/OpenStreetMap rather than Google Maps, and
+local release builds do not require proprietary signing tooling.
 
 F-Droid eligibility and anti-feature labels are determined by F-Droid policy at submission
 time, so verify them rather than treating this document as a guarantee. The hosted Autka

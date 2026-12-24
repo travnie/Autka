@@ -1,31 +1,30 @@
 # Data sources and marketplace integrations
 
-Autka is designed to aggregate vehicle offers only when the project has a lawful,
-reliable right to ingest and display them. This document is the source of truth for that
-boundary, partner integration paths and the fallback used when a marketplace cannot be
-part of the catalogue.
+Autka aggregates vehicle offers only with a lawful, reliable right to ingest and display
+them. Source of truth for that boundary, partner integration paths and the fallback when
+a marketplace cannot join the catalogue.
 
 ## The rule
 
 Autka does **not** scrape marketplaces or reverse-engineer private endpoints.
 
-There are three deliberately separate paths:
+Three deliberately separate paths:
 
 1. **Catalogue data** comes from licensed, partner-provided, seller-authorised or
-   otherwise permitted feeds. It is normalized by the Cloudflare backend and served to
-   client apps as `CarOffer` data.
+   otherwise permitted feeds. Normalized by the Cloudflare backend, served to client apps
+   as `CarOffer` data.
 2. **Marketplace deep-links** stay on the client. The shared builder translates the active
    `SearchFilter` into the original marketplace's search URL, and the platform UI opens
    that site. No listing data is ingested by Autka.
-3. **Indexed search previews** come from permitted search APIs on demand. Separate
-   backend search route and client model; never ingest into `CarOffer` or D1/R2.
+3. **Indexed search previews** come from permitted search APIs on demand. Separate backend
+   search route and client model; never ingest into `CarOffer` or D1/R2.
 
 `CarOffer` belongs in backend ingestion; marketplace hand-offs and indexed preview UI
 belong in `feature/external`.
 
 ## Current state
 
-- The mock source exists for local development and debug/demo use only.
+- Mock source exists for local development and debug/demo use only.
 - Production builds do not enable mock offers.
 - No third-party marketplace catalogue should be enabled until its data rights and
   operational contract are clear.
@@ -37,13 +36,12 @@ provider errors and credentials stay server-side.
 
 ## Partner integration paths
 
-A useful source does not need a bespoke enterprise API on day one. Autka can accommodate
-several authorised delivery models.
+No bespoke enterprise API needed on day one; several authorised delivery models:
 
 ### 1. Dealer or importer snapshot
 
-A partner can publish JSON or CSV over HTTPS or place a snapshot in an agreed storage
-location. The important part is a stable contract, not the transport.
+A partner can publish JSON/CSV over HTTPS or place a snapshot in agreed storage; the
+important part is a stable contract, not the transport.
 
 A snapshot envelope can be as simple as:
 
@@ -56,10 +54,10 @@ A snapshot envelope can be as simple as:
 }
 ```
 
-The records inside `offers` must provide enough information for the backend adapter to
-normalize each listing into the current `CarOffer` model. At minimum that means a stable
-source/native id, title, make, model, price with currency, fuel type, transmission, region,
-original listing URL and an image list (which may be empty). Year, mileage, power,
+Records inside `offers` must provide enough information for the backend adapter to
+normalize each listing into the current `CarOffer` model. At minimum: stable
+source/native id, title, make, model, price with currency, fuel type, transmission,
+region, original listing URL and an image list (which may be empty). Year, mileage, power,
 location, timestamps, coordinates and thumbnail are optional in the current model but
 improve the result when available.
 
@@ -68,10 +66,9 @@ explicit permission for any listing text or images Autka displays or caches.
 
 ### 2. Pull API or licensed feed
 
-For a provider API, the backend adapter owns authentication, pagination, retries and
+Provider API: the backend adapter owns authentication, pagination, retries and
 normalization. Secrets never ship in the client app. The adapter must declare whether a
-successful run represents a **complete snapshot** or a **delta** because cleanup semantics
-are different.
+successful run is a **complete snapshot** or a **delta**; cleanup semantics differ.
 
 ### 3. Partner push
 
@@ -81,8 +78,8 @@ change the licensing boundary.
 
 ### 4. Connected seller account
 
-Some marketplace APIs are intended for a business to manage its own adverts. Those can be
-useful when a dealer explicitly connects an account, but permission to access one seller's
+Some marketplace APIs are intended for a business managing its own adverts; can be useful
+when a dealer explicitly connects an account, but permission to access one seller's
 inventory must not be treated as permission to ingest the entire marketplace.
 
 ### 5. Broker, auction or logistics partnership
@@ -94,11 +91,11 @@ lead attribution and better landed-cost assumptions can all improve Autka indepe
 ## Deep-link fallback
 
 `shared/src/commonMain/kotlin/com/autka/feature/external/MarketplaceSearchLinks.kt` is the
-maintained source of truth for marketplace URL builders. It currently covers search
-hand-offs across Polish, European and US marketplaces, including local listing sites,
-aggregators and US auction/dealer sites.
+maintained source of truth for marketplace URL builders, covering search hand-offs across
+Polish, European and US marketplaces: local listing sites, aggregators, US auction/dealer
+sites.
 
-Do not duplicate every URL parameter in this document. The code carries per-provider
+Do not duplicate every URL parameter here. The code carries per-provider
 verification notes and marks uncertain values with `TODO(verify)`. A guessed parameter can
 silently open an unfiltered page, so uncertain filters should be omitted or verified
 against a real marketplace URL before being relied on.
@@ -107,6 +104,8 @@ Deep-links are a convenience, not an ingestion source. A marketplace may remain 
 as a deep-link even after a licensed feed is added.
 
 ## Indexed search rollout
+
+Status: phases 1 (Worker, PL only) and 2 (Android and iOS UI) are in code; phase 3 is not wired. The lists below are their contract.
 
 Goal: metasearch with original listing links, not another marketplace. No crawling,
 scheduled searches, fake offers or price extraction from snippets.
@@ -127,24 +126,25 @@ direct dealer/importer feeds remain parallel opportunities.
 ### Phase 1: backend contract and search
 
 - `POST /search/previews`: JSON `{"region": "PL", "query": "make model"}`. Query bounded to
-  256 characters; body <= 1 KiB. Other regions/pagination later. POST keeps terms out of the client-facing URL.
-  Fixed provider host and marketplace allowlists; no arbitrary URLs.
+  256 characters; body <= 1 KiB. Other regions/pagination later. POST keeps terms out of
+  the client-facing URL. Fixed provider host and marketplace allowlists; no arbitrary URLs.
 - Preview fields: title, original HTTPS URL, marketplace, provider, plain-text snippet.
   Missing structured facts stay missing; label results indexed, not verified live.
-- Reuse existing browser search scope (PL/EU/US); centralize marketplace metadata
-  rather than multiplying host lists. Accept individual listing URLs, not category pages.
+- Reuse existing browser search scope (PL/EU/US); centralize marketplace metadata rather
+  than multiplying host lists. Accept individual listing URLs, not category pages.
 - Brave adapter first; Tavily basic search fallback on unavailable/quota/transient errors.
   One provider per attempt; no automatic fan-out. Empty results are not errors.
-- Server secrets: `BSAS_API_KEY` (Brave), `TAVILY_API_KEY`. Missing enable flag fails closed.
-  PL pilot: `ENABLE_INDEXED_SEARCH=true` in production after owner confirmed prepaid-only
-  Brave and Tavily Researcher without pay-as-you-go (2026-11-17). Canonical
+- Server secrets: `BSAS_API_KEY` (Brave), `TAVILY_API_KEY`. Missing enable flag fails
+  closed. PL pilot: `ENABLE_INDEXED_SEARCH=true` in production after owner confirmed
+  prepaid-only Brave and Tavily Researcher without pay-as-you-go (2026-11-17). Canonical
   `cargate.travny.workers.dev` protected by Access; preview URLs disabled. Both production
-  hostnames were covered by the same Access application (verified 2026-11-19 and 2026-11-28);
-  keep that protection until the legacy Worker is deleted.
+  hostnames were covered by the same Access application (verified 2026-11-19 and
+  2026-11-28); keep that protection until the legacy Worker is deleted.
   Owner-directed single-Worker cutover: see [client migration](../backend/README.md#client-migration).
-  Initial D1 limits: 100 reservations/provider/UTC month, leaving headroom for other account usage.
-  Missing/zero cap denies dispatch, not unlimited usage. Fresh/recreated D1 requires explicit
-  operator provisioning and verification; see [deployment and smoke](../backend/README.md#deploy).
+  Initial D1 limits: 100 reservations/provider/UTC month, leaving headroom for other
+  account usage. Missing/zero cap denies dispatch, not unlimited usage. Fresh/recreated D1
+  requires explicit operator provisioning and verification; see
+  [deployment and smoke](../backend/README.md#deploy).
   Disable via flag or set provider limit to 0. Raise caps only after reviewing real usage.
   [Brave terms](https://api-dashboard.search.brave.com/documentation/resources/terms-of-service)
   allow results in customer applications, not resale or durable storage.
@@ -158,8 +158,8 @@ direct dealer/importer feeds remain parallel opportunities.
   No paid overage, no background retries or reservation refunds. Skip dispatch during
   final UTC minute; provider-side billing cap remains authoritative. Never log raw
   queries, credentials or snippets.
-- Deduplicate canonical listing URL, retain functional URL parameters. Treat snippets
-  as untrusted plain text; no HTML rendering. No provider-result persistence or image
+- Deduplicate canonical listing URL, retain functional URL parameters. Treat snippets as
+  untrusted plain text; no HTML rendering. No provider-result persistence or image
   proxy/cache without explicit rights; default responses `Cache-Control: no-store`.
 - Tests: host/path allowlists, operator injection, malformed payloads, duplicates,
   missing secrets, fallback, quota exhaustion and no upstream network in CI.
@@ -171,8 +171,8 @@ direct dealer/importer feeds remain parallel opportunities.
   show title, source, snippet, link and required provider attribution.
 - Open original listing directly. Label freshness limitations and incomplete filter
   coverage. Keep deep-links accessible on empty, offline and quota-exhausted states.
-- No inclusion in catalogue counts, map, numeric price sorting, saved-offer storage
-  or alerts unless underlying data contract supports it.
+- No inclusion in catalogue counts, map, numeric price sorting, saved-offer storage or
+  alerts unless underlying data contract supports it.
 
 ### Phase 3: structured inventory
 
@@ -202,10 +202,9 @@ redistribution rights or active credentials:
 4. Connected-seller APIs for businesses that opt in with their own inventory.
 5. Auction/broker relationships for US inventory and import logistics.
 
-Previous research has included providers and programmes such as Auto.dev, mobile.de,
-MarketCheck, AutoUncle B2B, OTOMOTO/OLX/AutoScout24 partner APIs, Manheim, IAA and Copart.
-Treat that list as leads to re-check with the provider before implementation, not as a
-statement that access or redistribution terms are currently available.
+Research leads to re-check with the provider before implementation (not a statement that
+access or redistribution terms are currently available): Auto.dev, mobile.de, MarketCheck,
+AutoUncle B2B, OTOMOTO/OLX/AutoScout24 partner APIs, Manheim, IAA, Copart.
 
 ## Adapter acceptance checklist
 
