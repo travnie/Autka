@@ -145,6 +145,6 @@ license. See [THIRD_PARTY_NOTICES](docs/THIRD_PARTY_NOTICES).
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“The great thing about predictions is that you can be wrong.”— Chris Wiggins❞</i>
+<i>❝Patriots always talk of dying for their country and never of killing for their country. — Bertrand Russell❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
