@@ -6,7 +6,9 @@ name: MegaLinter
 on: # yamllint disable-line rule:truthy
   push:
     branches: [main]
-  pull_request: null
+  pull_request:
+    # No active linter covers TOML; a version-catalog-only PR gets an empty report.
+    paths-ignore: ['**/*.toml']
 
 concurrency:
   group: megalinter-${{ github.ref }}
