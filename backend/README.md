@@ -117,7 +117,7 @@ policy. The separate `trvny/trvny/mcp/status-mcp/wrangler.jsonc` references `car
   rejection on the canonical hostname with a deliberately invalid body (no provider
   call), then one authorized PL preview request on the canonical hostname, without
   retries. At most one reservation per provider per run; do not schedule this smoke.
-- Compatibility date 2026-11-11: newest supported by the locked CI runtime; retest before
+- Compatibility date 2026-12-16: newest supported by the locked `workerd` (1.20261217.1); retest before
   raising. Run `npm run test` and `npx wrangler deploy --dry-run`. Deploy the main config
   only.
 
