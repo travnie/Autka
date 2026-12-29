@@ -35,44 +35,9 @@ permissions:
   contents: read
 
 jobs:
-  scope:
-    runs-on: ubuntu-slim
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      intel: ${{ steps.diff.outputs.intel }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Select Intel tests
-        id: diff
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          intel=true
-          # Compare main to the last successful workflow, not an untested preceding push.
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/shared-ios-ci.yml/runs"
-            BASE_SHA="$(gh api "$endpoint?branch=main&event=push&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha // empty')" || BASE_SHA=""
-          fi
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
-            if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-              if git diff --quiet "$BASE_SHA" HEAD -- shared/ build.gradle.kts settings.gradle.kts gradle.properties \
-                gradlew .gitattributes gradle/ .github/workflows/shared-ios-ci.yml; then
-                intel=false
-              fi
-            fi
-          fi
-          echo "intel=$intel" >> "$GITHUB_OUTPUT"
-
   arm64:
     name: Build & test shared iOS (arm64)
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -95,6 +60,25 @@ jobs:
           :shared:assembleAutkaSharedDebugXCFramework
           :shared:iosSimulatorArm64Test
 
+      - name: Verify XCFramework simulator slices
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          path = Path("shared/build/XCFrameworks/debug/AutkaShared.xcframework/Info.plist")
+          with path.open("rb") as f:
+              libraries = plistlib.load(f)["AvailableLibraries"]
+          simulator_archs = {
+              arch
+              for lib in libraries
+              if lib["SupportedPlatform"] == "ios"
+              and lib.get("SupportedPlatformVariant") == "simulator"
+              for arch in lib["SupportedArchitectures"]
+          }
+          assert {"arm64", "x86_64"} <= simulator_archs, simulator_archs
+          PY
+
       - name: Build native iOS app
         run: >-
           xcodebuild
@@ -112,27 +96,3 @@ jobs:
           name: AutkaShared-debug-xcframework
           path: shared/build/XCFrameworks/debug
           if-no-files-found: error
-
-  x64:
-    needs: scope
-    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.intel != 'false') }}
-    name: Build & test shared iOS (x64)
-    runs-on: macos-15-intel
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-
-      - name: Run iOS tests
-        run: ./gradlew --no-daemon --stacktrace :shared:iosX64Test

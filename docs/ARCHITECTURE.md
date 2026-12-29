@@ -177,10 +177,10 @@ they become useful.
   Android-host test suite. Unit suites cover import calculations and parsing, VIN
   input/response handling, listings behavior, repository failure isolation, exchange-rate
   paths and source-health refresh semantics.
-- `.github/workflows/shared-ios-ci.yml`: links the shared framework for iOS devices and
-  both ARM64 and x64 simulators. ARM64 tests run on every iOS CI run; Intel tests run for
-  shared Kotlin/Gradle/checkout-rule changes and manual runs. Main compares against the
-  last successful CI run; unknown baselines retain Intel tests.
+- `.github/workflows/shared-ios-ci.yml`: Apple Silicon Xcode runner builds the shared
+  framework for iOS devices and both ARM64 and x64 simulators, verifies simulator slices,
+  runs ARM64 simulator tests and builds the native app. Intel simulator coverage is
+  compile-only: Kotlin/Native no longer supports Intel macOS hosts.
 - `.github/workflows/backend-ci.yml`: on pull requests, regenerates Wrangler
   configuration types, runs TypeScript checking, executes backend tests; on pushes to
   `main`, additionally applies remote D1 migrations and deploys the Worker.
