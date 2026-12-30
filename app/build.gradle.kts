@@ -29,6 +29,12 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "0.0.3"
+        // 64-bit only: MapLibre's 32-bit libmaplibre.so copies are 4 KB-aligned and
+        // account for ~23 MB of the universal APK. The 64-bit copies are 16 KB-aligned,
+        // which is what Play's 16 KB page-size requirement (from 2027-02-01) checks.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
