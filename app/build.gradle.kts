@@ -166,3 +166,27 @@ dependencies {
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
+
+// 16 KB page-size guard: fail CI if a dependency bump ships a 64-bit .so that is
+// not 16 KB-aligned (or a 32-bit ABI sneaks back in past abiFilters). Wired as a
+// finalizer of the assemble/bundle tasks instead of a workflow step, so Android
+// CI (assembleDebug) and the release workflow (assembleRelease + bundleRelease)
+// both run it with no workflow changes. CI-only: local and F-Droid builds do not
+// need python3 on PATH. The script scans build/outputs, so it checks exactly the
+// artifacts the preceding task produced; stale artifacts from earlier local
+// builds are not a concern on a fresh CI checkout.
+val verify16KbNativeAlignment by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Fails if packaged 64-bit native libraries are not 16 KB-aligned."
+    commandLine(
+        "python3",
+        layout.projectDirectory.file("scripts/check_16kb_alignment.py").asFile.absolutePath,
+        layout.buildDirectory.dir("outputs").get().asFile.absolutePath,
+    )
+}
+
+if (System.getenv("CI") != null) {
+    tasks
+        .matching { it.name in setOf("assembleDebug", "assembleRelease", "bundleRelease") }
+        .configureEach { finalizedBy(verify16KbNativeAlignment) }
+}
