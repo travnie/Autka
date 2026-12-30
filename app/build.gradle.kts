@@ -186,7 +186,7 @@ val verify16KbNativeAlignment by tasks.registering(Exec::class) {
 }
 
 if (System.getenv("CI") != null) {
-    tasks
-        .matching { it.name in setOf("assembleDebug", "assembleRelease", "bundleRelease") }
-        .configureEach { finalizedBy(verify16KbNativeAlignment) }
+    listOf("assembleDebug", "assembleRelease", "bundleRelease").forEach { taskName ->
+        tasks.named(taskName).configure { finalizedBy(verify16KbNativeAlignment) }
+    }
 }

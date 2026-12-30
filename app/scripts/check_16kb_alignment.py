@@ -21,6 +21,8 @@ Usage: check_16kb_alignment.py <apk|aab|directory> [...]
 Exit code 0 = compliant, 1 = violations found, 2 = nothing to check.
 """
 
+from __future__ import annotations
+
 import struct
 import sys
 import zipfile
@@ -36,17 +38,24 @@ def elf_violations(name: str, data: bytes) -> list[str]:
     if len(data) < 64 or data[:4] != b"\x7fELF" or data[4] != 2:
         return [f"{name}: not a 64-bit ELF file"]
     endian = "<" if data[5] == 1 else ">"
-    e_phoff = struct.unpack_from(endian + "Q", data, 32)[0]
-    e_phentsize, e_phnum = struct.unpack_from(endian + "HH", data, 54)
+    try:
+        e_phoff = struct.unpack_from(endian + "Q", data, 32)[0]
+        e_phentsize, e_phnum = struct.unpack_from(endian + "HH", data, 54)
+    except struct.error:
+        return [f"{name}: truncated ELF header"]
     loads = []  # (vaddr, memsz, align)
     relro = None  # (vaddr, memsz)
     problems = []
     for i in range(e_phnum):
         off = e_phoff + i * e_phentsize
-        p_type, _flags = struct.unpack_from(endian + "II", data, off)
-        _offset, p_vaddr, _paddr, _filesz, p_memsz, p_align = struct.unpack_from(
-            endian + "QQQQQQ", data, off + 8
-        )
+        try:
+            p_type, _flags = struct.unpack_from(endian + "II", data, off)
+            _offset, p_vaddr, _paddr, _filesz, p_memsz, p_align = struct.unpack_from(
+                endian + "QQQQQQ", data, off + 8
+            )
+        except struct.error:
+            problems.append(f"{name}: truncated ELF program headers")
+            break
         if p_type == PT_LOAD:
             loads.append((p_vaddr, p_memsz, p_align))
             if p_align < PAGE_16K:
@@ -71,11 +80,11 @@ def elf_violations(name: str, data: bytes) -> list[str]:
     return problems
 
 
-def stored_data_offset(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> int | None:
+def stored_data_offset(path: Path, info: zipfile.ZipInfo) -> int | None:
     """Offset of the entry's data in the zip file, or None if not stored."""
     if info.compress_type != zipfile.ZIP_STORED:
         return None
-    with open(zf.filename, "rb") as fh:
+    with open(path, "rb") as fh:
         fh.seek(info.header_offset)
         header = fh.read(30)
     if len(header) < 30 or header[:4] != b"PK\x03\x04":
@@ -100,7 +109,13 @@ def check_artifact(path: Path) -> list[str]:
                 continue
             checked += 1
             problems += elf_violations(label, zf.read(info))
-            data_offset = stored_data_offset(zf, info)
+            # Zip offsets only matter in an APK, where the .so is mapped in
+            # place. An AAB is repackaged by Play/bundletool, which aligns
+            # generated APKs per BundleConfig (AGP defaults to 16 KB), so an
+            # AAB entry offset says nothing about the installed artifact.
+            data_offset = (
+                stored_data_offset(path, info) if path.suffix == ".apk" else None
+            )
             if data_offset is not None and data_offset % PAGE_16K != 0:
                 problems.append(
                     f"{label}: stored .so starts at zip offset {data_offset}, "
