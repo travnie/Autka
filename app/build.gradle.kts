@@ -186,7 +186,10 @@ val verify16KbNativeAlignment by tasks.registering(Exec::class) {
 }
 
 if (System.getenv("CI") != null) {
-    listOf("assembleDebug", "assembleRelease", "bundleRelease").forEach { taskName ->
-        tasks.named(taskName).configure { finalizedBy(verify16KbNativeAlignment) }
-    }
+    // matching + configureEach stays lazy and tolerates AGP registering the
+    // assemble/bundle tasks after this script is evaluated; tasks.named()
+    // here fails configuration because those tasks do not exist yet.
+    tasks
+        .matching { it.name in setOf("assembleDebug", "assembleRelease", "bundleRelease") }
+        .configureEach { finalizedBy(verify16KbNativeAlignment) }
 }
