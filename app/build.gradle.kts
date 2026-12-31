@@ -29,6 +29,12 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "0.0.3"
+        // 64-bit only: MapLibre's 32-bit libmaplibre.so copies are 4 KB-aligned and
+        // account for ~23 MB of the universal APK. The 64-bit copies are 16 KB-aligned,
+        // which is what Play's 16 KB page-size requirement (from 2027-02-01) checks.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
@@ -159,4 +165,31 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+// 16 KB page-size guard: fail CI if a dependency bump ships a 64-bit .so that is
+// not 16 KB-aligned (or a 32-bit ABI sneaks back in past abiFilters). Wired as a
+// finalizer of the assemble/bundle tasks instead of a workflow step, so Android
+// CI (assembleDebug) and the release workflow (assembleRelease + bundleRelease)
+// both run it with no workflow changes. CI-only: local and F-Droid builds do not
+// need python3 on PATH. The script scans build/outputs, so it checks exactly the
+// artifacts the preceding task produced; stale artifacts from earlier local
+// builds are not a concern on a fresh CI checkout.
+val verify16KbNativeAlignment by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Fails if packaged 64-bit native libraries are not 16 KB-aligned."
+    commandLine(
+        "python3",
+        layout.projectDirectory.file("scripts/check_16kb_alignment.py").asFile.absolutePath,
+        layout.buildDirectory.dir("outputs").get().asFile.absolutePath,
+    )
+}
+
+if (System.getenv("CI") != null) {
+    // matching + configureEach stays lazy and tolerates AGP registering the
+    // assemble/bundle tasks after this script is evaluated; tasks.named()
+    // here fails configuration because those tasks do not exist yet.
+    tasks
+        .matching { it.name in setOf("assembleDebug", "assembleRelease", "bundleRelease") }
+        .configureEach { finalizedBy(verify16KbNativeAlignment) }
 }
